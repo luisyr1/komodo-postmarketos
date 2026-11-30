@@ -1,0 +1,15 @@
+[Unit]
+Description=Huella de komodo: Trusty, HAL de Google y bridge
+After=local-fs.target systemd-udev-settle.service komodo-audio.service
+ConditionPathExists=/var/lib/komodo-fp/D4-APROBADO
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/komodo-fp/komodo-fp-arranque
+# Un solo start por arranque (lo exige el runner): nunca reintentar.
+Restart=no
+TimeoutStopSec=30
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,73 @@
+# Forked from Alpine (community/libfprint, aports 7831ef13) to add the
+# omamobile_udfps driver: the Google Pixel 9 Pro XL's (komodo) under-display
+# fingerprint sensor, reached through a root-only bridge to the vendor
+# fingerprint HAL. The driver is a virtual-type device that appears only when
+# fprintd's environment sets FP_OMAMOBILE_UDFPS to the bridge's socket, so
+# this build behaves like Alpine's anywhere else.
+#
+# pkgrel starts at 100 to sort above Alpine's 1.94.9-r*; a newer upstream
+# pkgver from Alpine would replace it, so rebase this fork when that lands.
+#
+# Contributor: Timo Teräs <timo.teras@iki.fi>
+# Contributor: Jakub Jirutka <jakub@jirutka.cz>
+pkgname=libfprint
+pkgver=1.94.9
+pkgrel=101
+pkgdesc="Library for fingerprint readers (with the omamobile_udfps driver for Pixel under-display sensors)"
+url="https://fprint.freedesktop.org/"
+arch="all"
+license="LGPL-2.1-or-later"
+makedepends="
+	eudev-dev
+	glib-dev
+	gobject-introspection-dev
+	libgudev-dev
+	libgusb-dev
+	meson
+	openssl-dev
+	pixman-dev
+	"
+checkdepends="
+	py3-cairo
+	py3-gobject3
+	umockdev
+	"
+subpackages="$pkgname-dev $pkgname-udev"
+source="https://gitlab.freedesktop.org/libfprint/libfprint/-/archive/v$pkgver/libfprint-v$pkgver.tar.gz
+	hack-generate-rules-instead-of-hwdb.patch
+	0001-add-the-omamobile_udfps-driver.patch
+	"
+builddir="$srcdir/$pkgname-v$pkgver"
+# The umockdev driver tests need ptrace/LD_PRELOAD tricks that do not work
+# under the cross/QEMU build chroot; the driver is checked separately.
+options="!check"
+
+build() {
+	abuild-meson \
+		-Dgtk-examples=false \
+		-Ddoc=false \
+		-Dudev_hwdb=disabled \
+		-Dudev_rules=enabled \
+		-Dinstalled-tests=false \
+		output
+	meson compile -C output
+
+	# See comment in hack-generate-rules-instead-of-hwdb.patch.
+	HACK_GEN_RULES=1 ./output/libfprint/fprint-list-udev-hwdb > 60-fprint-autosuspend.rules
+}
+
+check() {
+	meson test -C output --print-errorlogs --no-stdsplit --timeout-multiplier 5
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output --no-rebuild
+
+	install -Dm644 60-fprint-autosuspend.rules -t "$pkgdir"/usr/lib/udev/rules.d/
+}
+
+sha512sums="
+f8debcc1277e6112ed450c04a40cf6113afd7b38377b3fd259bedb1f553b29db758f3519491940bf9cd4ade0f8e70b68040d5bef4c8dbf5f7c2afc1802086397  libfprint-v1.94.9.tar.gz
+5997cb0e3bfc0f625a0803d2d59fa55ce34baf7aee7c4fb3d82c74ea680d916a4e1294bbaf97a4567053672f1115d51f2a8b887927af063e2750e6a0e40d8d64  hack-generate-rules-instead-of-hwdb.patch
+d71bf3cc631f7e170d0d312f441bb222b0fa75b70b611c5f0bee99c1ea6af21808836c830656e320281b2ff7abde6d1f41c7c916d51cffc1c64233ca12b43259  0001-add-the-omamobile_udfps-driver.patch
+"
