@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Start only an already provisioned, locally approved runtime.
+set -eu
+umask 077
+state=/var/lib/komodo-fp
+runner=/usr/lib/komodo-fp/komodo-fp-chroot
+test -f "$state/D4-APROBADO"
+test -x "$runner"
+tries=0
+until test -e /dev/trusty-ipc-dev0 && grep -q Touchscreen /proc/bus/input/devices; do
+    tries=$((tries + 1))
+    test "$tries" -lt 60 || exit 1
+    sleep 1
+done
+exec env KOMODO_FP_H3=1 "$runner" start bridge
